@@ -1,0 +1,9 @@
+{
+  "name": "India Stock Radar - رادار الأسهم الهندية",
+  "short_name": "Stock Radar",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "Bilingual (AR/EN) Indian stock tracker & indicator radar for NSE/BSE"
+}
