@@ -12,7 +12,6 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
 
-// كاش مؤقت لمدة 10 دقائق لتقليل طلبات Yahoo وتجنب خطأ 429
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const stockCache = new Map();
 
@@ -82,23 +81,53 @@ async function getStockMarketData(ticker) {
             regularMarketPrice: quote.regularMarketPrice,
             closes
         };
-    } catch (primaryError) {
-        // محاولة بديلة عبر v8/finance/chart إذا فشل crumb (429)
+    } catch (_) {
         return await fetchFromYahooChartFallback(ticker);
     }
 }
 
-async function getLatestStockNews(symbol) {
-    try {
-        const feedUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(symbol + ' NSE stock India')}&hl=en-IN&gl=IN&ceid=IN:en`;
-        const feed = await parser.parseURL(feedUrl);
-        if (feed.items && feed.items.length > 0) {
-            return feed.items[0].title;
+// جلب الأخبار من مصادر هندية متعددة (Google News India + Moneycontrol / Economic Times)
+async function getMultiSourceNews(symbol) {
+    const feeds = [
+        `https://news.google.com/rss/search?q=${encodeURIComponent(symbol + ' NSE stock India')}&hl=en-IN&gl=IN&ceid=IN:en`,
+        `https://news.google.com/rss/search?q=${encodeURIComponent(symbol + ' site:moneycontrol.com OR site:economictimes.indiatimes.com')}&hl=en-IN&gl=IN&ceid=IN:en`
+    ];
+
+    const articles = [];
+    const seenTitles = new Set();
+
+    for (const url of feeds) {
+        try {
+            const feed = await parser.parseURL(url);
+            if (feed.items && feed.items.length > 0) {
+                for (const item of feed.items.slice(0, 2)) {
+                    const cleanTitle = (item.title || '').trim();
+                    if (cleanTitle && !seenTitles.has(cleanTitle)) {
+                        seenTitles.add(cleanTitle);
+                        articles.push({
+                            title: cleanTitle,
+                            link: item.link || '',
+                            pubDate: item.pubDate || ''
+                        });
+                    }
+                }
+            }
+        } catch (_) {
+            // تجاهل المصدر إذا تعذر الوصول له والاعتماد على البقية
         }
-    } catch (_) {
-        // Fallback if RSS is unreachable
     }
-    return `Market coverage via Moneycontrol & Economic Times for ${symbol}`;
+
+    if (articles.length === 0) {
+        return {
+            headline: `Market coverage via Moneycontrol & Economic Times for ${symbol}`,
+            articles: []
+        };
+    }
+
+    return {
+        headline: articles[0].title,
+        articles: articles.slice(0, 3)
+    };
 }
 
 app.get('/api/analyze/:symbol', async (req, res) => {
@@ -139,7 +168,7 @@ app.get('/api/analyze/:symbol', async (req, res) => {
             reasonEn = `RSI is ${rsi} and price holds above 200-day MA (${ma200}).`;
         }
 
-        const headline = await getLatestStockNews(cleanSymbol);
+        const newsData = await getMultiSourceNews(cleanSymbol);
 
         const payload = {
             symbol: cleanSymbol,
@@ -152,8 +181,9 @@ app.get('/api/analyze/:symbol', async (req, res) => {
             macd: rsi >= 50 ? 'Bullish' : 'Neutral',
             signal,
             reasonEn,
-            newsSentiment: headline,
-            newsSentimentAr: headline
+            newsSentiment: newsData.headline,
+            newsSentimentAr: newsData.headline,
+            newsArticles: newsData.articles
         };
 
         stockCache.set(ticker, { timestamp: Date.now(), payload });
