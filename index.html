@@ -1,4 +1,4 @@
-<!<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -53,7 +53,7 @@
         <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div class="flex items-center gap-2 flex-1 min-w-[200px]">
                 <span id="api-label" class="text-slate-400 shrink-0">رابط السيرفر:</span>
-                <input type="text" id="api-url-input" onchange="saveApiUrl()" placeholder="https://your-backend.onrender.com" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-200 focus:outline-none focus:border-emerald-500">
+                <input type="text" id="api-url-input" onchange="saveApiUrl()" placeholder="تلقائي (نفس السيرفر)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-200 focus:outline-none focus:border-emerald-500">
             </div>
             <span id="data-mode-badge" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
                 وضع تجريبي / احتياطي
@@ -63,10 +63,11 @@
 
     <!-- شريط التبويبات -->
     <div class="px-4 mt-3">
-        <div class="grid grid-cols-3 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+        <div class="grid grid-cols-4 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-bold gap-1">
             <button onclick="filterStocks('all')" id="tab-all" class="py-2 rounded-lg bg-slate-800 text-white transition">الكل</button>
             <button onclick="filterStocks('portfolio')" id="tab-portfolio" class="py-2 rounded-lg text-slate-400 transition">محفظتي</button>
-            <button onclick="filterStocks('watchlist')" id="tab-watchlist" class="py-2 rounded-lg text-slate-400 transition">المراقبة</button>
+            <button onclick="filterStocks('watchlist')" id="tab-watchlist" class="py-2 rounded-lg text-slate-400 transition">للشراء</button>
+            <button onclick="filterStocks('sell_watch')" id="tab-sell_watch" class="py-2 rounded-lg text-slate-400 transition">للبيع</button>
         </div>
     </div>
 
@@ -81,10 +82,10 @@
     <main id="stocks-container" class="px-4 mt-3 space-y-3"></main>
 
     <!-- نافذة إضافة سهم جديد -->
-    <div id="addModal" class="fixed inset-0 bg-black/75 z-50 hidden items-end sm:items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4">
+    <div id="addModal" class="fixed inset-0 bg-black/75 z-50 hidden items-end sm:items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-3.5 my-auto">
             <div class="flex justify-between items-center">
-                <h2 id="modal-title" class="text-base font-bold text-white">إضافة سهم هندي للمراقبة</h2>
+                <h2 id="modal-title" class="text-base font-bold text-white">إضافة سهم هندي للمتابعة</h2>
                 <button onclick="closeAddModal()" class="text-slate-400 text-xl">&times;</button>
             </div>
 
@@ -94,16 +95,27 @@
             </div>
 
             <div>
-                <label id="label-type" class="block text-xs text-slate-400 mb-1">الحالة</label>
-                <select id="stockType" onchange="toggleBuyPrice()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
+                <label id="label-type" class="block text-xs text-slate-400 mb-1">هدف المتابعة</label>
+                <select id="stockType" onchange="togglePriceFields()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
                     <option value="watchlist" id="opt-watchlist">أراقبه للشراء (Watchlist)</option>
-                    <option value="portfolio" id="opt-portfolio">أمتلكه حالياً (Portfolio)</option>
+                    <option value="portfolio" id="opt-portfolio">أمتلكه وأحتفظ به (Portfolio)</option>
+                    <option value="sell_watch" id="opt-sellwatch">أراقبه للبيع / جني أرباح (Sell Target)</option>
                 </select>
             </div>
 
             <div id="buyPriceField" class="hidden">
-                <label id="label-buy-price" class="block text-xs text-slate-400 mb-1">متوسط سعر الشراء (بالروبية ₹)</label>
+                <label id="label-buy-price" class="block text-xs text-slate-400 mb-1">متوسط سعر الشراء (بالروبية ₹) - اختياري</label>
                 <input type="number" step="any" id="buyPrice" placeholder="950" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
+            </div>
+
+            <div id="targetSellField" class="hidden">
+                <label id="label-target-sell" class="block text-xs text-slate-400 mb-1">سعر البيع المستهدف (بالروبية ₹) - اختياري</label>
+                <input type="number" step="any" id="targetSellPrice" placeholder="1150" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
+            </div>
+
+            <div>
+                <label id="label-custom-url" class="block text-xs text-slate-400 mb-1">رابط خارجي مخصص للسهم (اختياري - Moneycontrol / تحليل)</label>
+                <input type="url" id="customUrl" placeholder="https://www.moneycontrol.com/..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
             </div>
 
             <button onclick="addNewStock()" id="submit-stock-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-3 rounded-xl text-sm active:scale-95 transition">
@@ -121,34 +133,46 @@
                 langBtn: "EN",
                 addBtn: "+ إضافة سهم",
                 apiLabel: "رابط السيرفر:",
+                apiPlaceholder: "تلقائي (نفس السيرفر)",
                 liveBadge: "بيانات حية من السيرفر",
                 demoBadge: "وضع تجريبي / احتياطي",
                 tabAll: "الكل",
                 tabPortfolio: "محفظتي",
-                tabWatchlist: "المراقبة",
+                tabWatchlist: "للشراء",
+                tabSellWatch: "للبيع",
                 disclaimer: "تنبيه: المؤشرات الفنية والأخبار أدوات مساعدة لاتخاذ القرار وليست توصية استثمارية ملزمة.",
-                modalTitle: "إضافة سهم هندي للمراقبة",
+                modalTitle: "إضافة سهم هندي للمتابعة",
                 labelSymbol: "رمز السهم (مثال: RELIANCE, TCS, TATAMOTORS)",
-                labelType: "الحالة",
+                labelType: "هدف المتابعة",
                 optWatchlist: "أراقبه للشراء (Watchlist)",
-                optPortfolio: "أمتلكه حالياً (Portfolio)",
-                labelBuyPrice: "متوسط سعر الشراء (بالروبية ₹)",
+                optPortfolio: "أمتلكه وأحتفظ به (Portfolio)",
+                optSellWatch: "أراقبه للبيع / جني أرباح (Sell Target)",
+                labelBuyPrice: "متوسط سعر الشراء (بالروبية ₹) - اختياري",
+                labelTargetSell: "سعر البيع المستهدف (بالروبية ₹) - اختياري",
+                labelCustomUrl: "رابط خارجي مخصص للسهم (اختياري - Moneycontrol / تحليل)",
                 submitBtn: "تحليل وإضافة السهم",
                 inPortfolio: "في المحفظة",
-                inWatchlist: "مراقبة",
+                inWatchlist: "مراقبة شراء",
+                inSellWatch: "مراقبة بيع",
                 buyPriceLabel: "سعر الشراء:",
+                targetSellLabel: "هدف البيع:",
+                targetReached: "وصل لهدف البيع! 🎯",
+                remainingToTarget: "متبقي للهدف:",
                 profit: "ربح",
                 loss: "خسارة",
                 analysisLabel: "التحليل:",
-                newsLabel: "الأخبار:",
-                screenerLink: "تحليل Screener ↗",
-                chartLink: "الشارت المباشر ↗",
+                newsLabel: "أحدث الأخبار:",
+                screenerLink: "Screener ↗",
+                chartLink: "Google ↗",
+                tvLink: "TradingView ↗",
+                customLink: "رابط مخصص ↗",
                 deleteBtn: "حذف",
                 buySignal: "يفضل الشراء",
-                sellSignal: "يفضل البيع / جني أرباح",
+                sellSignal: "فرصة بيع / جني أرباح",
+                sellTargetSignal: "حان وقت البيع 🎯",
                 holdSignal: "مستقر - يفضل الاحتفاظ",
                 rsiLow: (rsi) => `مؤشر RSI منخفض (${rsi}) ويشير لفرصة دخول بسعر مغري.`,
-                rsiHigh: (rsi) => `مؤشر RSI مرتفع (${rsi}) في منطقة تشبع شرائي.`,
+                rsiHigh: (rsi) => `مؤشر RSI مرتفع (${rsi}) في منطقة تشبع شرائي — توقيت مناسب للبيع وجني الأرباح.`,
                 rsiMid: (rsi) => `حركة السهم متوازنة (RSI: ${rsi}) والاتجاه العام مستقر.`
             },
             en: {
@@ -158,34 +182,46 @@
                 langBtn: "عربي",
                 addBtn: "+ Add Stock",
                 apiLabel: "Backend URL:",
+                apiPlaceholder: "Auto (Same Server)",
                 liveBadge: "Live Backend Data",
                 demoBadge: "Demo / Fallback Mode",
                 tabAll: "All",
                 tabPortfolio: "Portfolio",
-                tabWatchlist: "Watchlist",
+                tabWatchlist: "Buy Watch",
+                tabSellWatch: "Sell Watch",
                 disclaimer: "Disclaimer: Technical indicators and news are decision-support tools, not guaranteed financial advice.",
                 modalTitle: "Add Indian Stock to Track",
                 labelSymbol: "Stock Symbol (e.g. RELIANCE, TCS, TATAMOTORS)",
-                labelType: "Status",
+                labelType: "Tracking Goal",
                 optWatchlist: "Watchlist (Planning to Buy)",
                 optPortfolio: "Portfolio (Currently Holding)",
-                labelBuyPrice: "Average Buy Price (INR ₹)",
+                optSellWatch: "Sell Watch (Looking for Exit / Profit)",
+                labelBuyPrice: "Average Buy Price (INR ₹) - Optional",
+                labelTargetSell: "Target Sell Price (INR ₹) - Optional",
+                labelCustomUrl: "Custom External Link (Optional - Moneycontrol / Note)",
                 submitBtn: "Analyze & Add Stock",
                 inPortfolio: "Portfolio",
-                inWatchlist: "Watchlist",
+                inWatchlist: "Buy Watch",
+                inSellWatch: "Sell Watch",
                 buyPriceLabel: "Buy Price:",
+                targetSellLabel: "Sell Target:",
+                targetReached: "Target Reached! 🎯",
+                remainingToTarget: "To Target:",
                 profit: "Profit",
                 loss: "Loss",
                 analysisLabel: "Analysis:",
-                newsLabel: "News:",
-                screenerLink: "Screener Analysis ↗",
-                chartLink: "Live Chart ↗",
+                newsLabel: "Latest News:",
+                screenerLink: "Screener ↗",
+                chartLink: "Google ↗",
+                tvLink: "TradingView ↗",
+                customLink: "Custom Link ↗",
                 deleteBtn: "Remove",
                 buySignal: "Prefer Buy",
-                sellSignal: "Prefer Sell / Take Profit",
+                sellSignal: "Sell / Take Profit Zone",
+                sellTargetSignal: "Target Hit - Sell Now 🎯",
                 holdSignal: "Steady - Prefer Hold",
                 rsiLow: (rsi) => `RSI is low (${rsi}), indicating a potential buy zone.`,
-                rsiHigh: (rsi) => `RSI is high (${rsi}), indicating overbought conditions.`,
+                rsiHigh: (rsi) => `RSI is high (${rsi}) in overbought territory — favorable window to sell/take profit.`,
                 rsiMid: (rsi) => `Momentum is balanced (RSI: ${rsi}) with a steady trend.`
             }
         };
@@ -200,13 +236,16 @@
                 name: "Reliance Industries Ltd",
                 nameAr: "ريلاينس للصناعات",
                 type: "portfolio",
-                buyPrice: 2820,
-                currentPrice: 2965,
+                buyPrice: 1300,
+                targetSellPrice: 1450,
+                customUrl: "",
+                currentPrice: 1382.6,
                 rsi: 34,
                 macd: "Bullish",
                 ma200: "Above MA200",
                 newsSentiment: "Positive - expansion across energy & retail",
-                newsSentimentAr: "إيجابي - توسعات في قطاع الطاقة والتجزئة"
+                newsSentimentAr: "إيجابي - توسعات في قطاع الطاقة والتجزئة",
+                newsArticles: []
             },
             {
                 symbol: "TCS",
@@ -214,38 +253,31 @@
                 nameAr: "تاتا للخدمات الاستشارية",
                 type: "watchlist",
                 buyPrice: null,
-                currentPrice: 3890,
+                targetSellPrice: null,
+                customUrl: "",
+                currentPrice: 2572.5,
                 rsi: 28,
                 macd: "Buy Crossover",
                 ma200: "Near Support",
                 newsSentiment: "Positive - new enterprise tech deals in Europe",
-                newsSentimentAr: "إيجابي - عقود تقنية جديدة في أوروبا"
+                newsSentimentAr: "إيجابي - عقود تقنية جديدة في أوروبا",
+                newsArticles: []
             },
             {
                 symbol: "HDFCBANK",
                 name: "HDFC Bank Ltd",
                 nameAr: "بنك HDFC",
-                type: "portfolio",
-                buyPrice: 1680,
-                currentPrice: 1665,
-                rsi: 51,
-                macd: "Neutral",
-                ma200: "Above MA200",
-                newsSentiment: "Neutral - steady quarterly deposit growth",
-                newsSentimentAr: "محايد - استقرار في نتائج الربع الأخير"
-            },
-            {
-                symbol: "INFY",
-                name: "Infosys Limited",
-                nameAr: "إنفوسيس",
-                type: "watchlist",
-                buyPrice: null,
-                currentPrice: 1840,
+                type: "sell_watch",
+                buyPrice: 810,
+                targetSellPrice: 860,
+                customUrl: "",
+                currentPrice: 857.25,
                 rsi: 74,
                 macd: "Overbought",
-                ma200: "Extended",
-                newsSentiment: "Cautious - trading near short-term resistance",
-                newsSentimentAr: "حذر - السهم وصل لقمة سعرية قصيرة الأجل"
+                ma200: "Above MA200",
+                newsSentiment: "Steady quarterly deposit growth",
+                newsSentimentAr: "نمو مستقر في الودائع الفصلية",
+                newsArticles: []
             }
         ];
 
@@ -273,16 +305,21 @@
             document.getElementById('lang-btn').textContent = t.langBtn;
             document.getElementById('add-btn').textContent = t.addBtn;
             document.getElementById('api-label').textContent = t.apiLabel;
+            document.getElementById('api-url-input').placeholder = t.apiPlaceholder;
             document.getElementById('tab-all').textContent = t.tabAll;
             document.getElementById('tab-portfolio').textContent = t.tabPortfolio;
             document.getElementById('tab-watchlist').textContent = t.tabWatchlist;
+            document.getElementById('tab-sell_watch').textContent = t.tabSellWatch;
             document.getElementById('disclaimer-text').textContent = t.disclaimer;
             document.getElementById('modal-title').textContent = t.modalTitle;
             document.getElementById('label-symbol').textContent = t.labelSymbol;
             document.getElementById('label-type').textContent = t.labelType;
             document.getElementById('opt-watchlist').textContent = t.optWatchlist;
             document.getElementById('opt-portfolio').textContent = t.optPortfolio;
+            document.getElementById('opt-sellwatch').textContent = t.optSellWatch;
             document.getElementById('label-buy-price').textContent = t.labelBuyPrice;
+            document.getElementById('label-target-sell').textContent = t.labelTargetSell;
+            document.getElementById('label-custom-url').textContent = t.labelCustomUrl;
             document.getElementById('submit-stock-btn').textContent = t.submitBtn;
 
             const badge = document.getElementById('data-mode-badge');
@@ -304,15 +341,13 @@
 
         function analyzeStock(stock) {
             const t = i18n[currentLang];
-            if (stock.signal && currentLang === 'en') {
+            if (stock.targetSellPrice && stock.currentPrice >= stock.targetSellPrice) {
                 return {
-                    label: stock.signal,
-                    badgeClass: stock.signal.toLowerCase().includes('buy')
-                        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
-                        : stock.signal.toLowerCase().includes('sell')
-                        ? "bg-rose-500/20 text-rose-400 border-rose-500/40"
-                        : "bg-amber-500/20 text-amber-400 border-amber-500/40",
-                    reason: stock.reasonEn || t.rsiMid(stock.rsi)
+                    label: t.sellTargetSignal,
+                    badgeClass: "bg-rose-500/25 text-rose-300 border-rose-500/50",
+                    reason: currentLang === 'ar'
+                        ? `السعر الحالي (₹${stock.currentPrice}) وصل أو تجاوز هدف البيع المحدد (₹${stock.targetSellPrice}).`
+                        : `Current price (₹${stock.currentPrice}) reached your target sell price (₹${stock.targetSellPrice}).`
                 };
             }
 
@@ -347,22 +382,68 @@
             filtered.forEach((stock) => {
                 const advice = analyzeStock(stock);
                 const displayName = currentLang === 'ar' ? (stock.nameAr || stock.name) : stock.name;
-                const displayNews = currentLang === 'ar' ? (stock.newsSentimentAr || stock.newsSentiment) : stock.newsSentiment;
 
-                let profitHtml = '';
-                if (stock.type === 'portfolio' && stock.buyPrice) {
-                    const diff = stock.currentPrice - stock.buyPrice;
-                    const pct = ((diff / stock.buyPrice) * 100).toFixed(1);
-                    const isProfit = diff >= 0;
-                    profitHtml = `
-                        <div class="mt-2 pt-2 border-t border-slate-800 flex justify-between text-xs">
-                            <span class="text-slate-400">${t.buyPriceLabel} ₹${stock.buyPrice}</span>
-                            <span class="font-bold ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">
-                                ${isProfit ? '+' : ''}${pct}% (${isProfit ? t.profit : t.loss})
-                            </span>
-                        </div>
-                    `;
+                let typeBadgeText = t.inWatchlist;
+                let typeBadgeClass = "bg-slate-800 text-slate-300";
+                if (stock.type === 'portfolio') {
+                    typeBadgeText = t.inPortfolio;
+                    typeBadgeClass = "bg-sky-500/15 text-sky-300 border border-sky-500/30";
+                } else if (stock.type === 'sell_watch') {
+                    typeBadgeText = t.inSellWatch;
+                    typeBadgeClass = "bg-rose-500/15 text-rose-300 border border-rose-500/30";
                 }
+
+                let metricsHtml = '';
+                if ((stock.type === 'portfolio' || stock.type === 'sell_watch') && (stock.buyPrice || stock.targetSellPrice)) {
+                    let buyPart = '';
+                    if (stock.buyPrice) {
+                        const diff = stock.currentPrice - stock.buyPrice;
+                        const pct = ((diff / stock.buyPrice) * 100).toFixed(1);
+                        const isProfit = diff >= 0;
+                        buyPart = `
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-400">${t.buyPriceLabel} ₹${stock.buyPrice}</span>
+                                <span class="font-bold ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">
+                                    ${isProfit ? '+' : ''}${pct}% (${isProfit ? t.profit : t.loss})
+                                </span>
+                            </div>
+                        `;
+                    }
+
+                    let targetPart = '';
+                    if (stock.targetSellPrice) {
+                        const remPct = (((stock.targetSellPrice - stock.currentPrice) / stock.currentPrice) * 100).toFixed(1);
+                        const hit = stock.currentPrice >= stock.targetSellPrice;
+                        targetPart = `
+                            <div class="flex justify-between text-xs mt-1">
+                                <span class="text-slate-400">${t.targetSellLabel} ₹${stock.targetSellPrice}</span>
+                                <span class="font-bold ${hit ? 'text-rose-400' : 'text-amber-300'}">
+                                    ${hit ? t.targetReached : `${t.remainingToTarget} +${remPct}%`}
+                                </span>
+                            </div>
+                        `;
+                    }
+
+                    metricsHtml = `<div class="mt-2 pt-2 border-t border-slate-800">${buyPart}${targetPart}</div>`;
+                }
+
+                let newsListHtml = '';
+                if (stock.newsArticles && stock.newsArticles.length > 0) {
+                    newsListHtml = stock.newsArticles.map(art => `
+                        <a href="${art.link}" target="_blank" rel="noopener" class="block mt-1 text-[11px] text-sky-300 hover:underline truncate">
+                            • ${art.title}
+                        </a>
+                    `).join('');
+                } else {
+                    const displayNews = currentLang === 'ar' ? (stock.newsSentimentAr || stock.newsSentiment) : stock.newsSentiment;
+                    newsListHtml = `<div class="mt-1 text-[11px] text-slate-400">📰 ${displayNews}</div>`;
+                }
+
+                const customBtnHtml = stock.customUrl ? `
+                    <a href="${stock.customUrl}" target="_blank" rel="noopener" class="text-center py-1.5 px-2 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 font-semibold">
+                        ${t.customLink}
+                    </a>
+                ` : '';
 
                 const card = `
                 <div class="glass-card rounded-2xl p-4 shadow-md">
@@ -370,8 +451,8 @@
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="font-extrabold text-base text-white">${stock.symbol}.NS</span>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                                    ${stock.type === 'portfolio' ? t.inPortfolio : t.inWatchlist}
+                                <span class="text-[10px] px-2 py-0.5 rounded-full ${typeBadgeClass}">
+                                    ${typeBadgeText}
                                 </span>
                             </div>
                             <p class="text-xs text-slate-400 mt-0.5">${displayName}</p>
@@ -386,18 +467,25 @@
 
                     <div class="mt-3 bg-slate-900/80 rounded-xl p-2.5 text-xs text-slate-300 leading-relaxed">
                         💡 <span class="font-semibold text-white">${t.analysisLabel}</span> ${advice.reason}
-                        <div class="mt-1 text-[11px] text-slate-400">📰 ${t.newsLabel} ${displayNews}</div>
+                        <div class="mt-1.5 pt-1.5 border-t border-slate-800/80">
+                            <span class="text-[11px] font-semibold text-slate-400">📰 ${t.newsLabel}</span>
+                            ${newsListHtml}
+                        </div>
                     </div>
 
-                    ${profitHtml}
+                    ${metricsHtml}
 
-                    <div class="mt-3 flex gap-2 text-[11px]">
-                        <a href="https://www.screener.in/company/${stock.symbol}/" target="_blank" rel="noopener" class="flex-1 text-center py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 font-semibold">
+                    <div class="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                        <a href="https://www.screener.in/company/${stock.symbol}/" target="_blank" rel="noopener" class="flex-1 text-center py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 font-semibold">
                             ${t.screenerLink}
                         </a>
-                        <a href="https://www.google.com/finance/quote/${stock.symbol}:NSE" target="_blank" rel="noopener" class="flex-1 text-center py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold">
+                        <a href="https://www.google.com/finance/quote/${stock.symbol}:NSE" target="_blank" rel="noopener" class="flex-1 text-center py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold">
                             ${t.chartLink}
                         </a>
+                        <a href="https://www.tradingview.com/symbols/NSE-${stock.symbol}/" target="_blank" rel="noopener" class="flex-1 text-center py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold">
+                            ${t.tvLink}
+                        </a>
+                        ${customBtnHtml}
                         <button onclick="removeStock('${stock.symbol}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 text-rose-400 font-semibold">
                             ${t.deleteBtn}
                         </button>
@@ -410,7 +498,7 @@
 
         function filterStocks(type) {
             currentFilter = type;
-            ['all', 'portfolio', 'watchlist'].forEach(t => {
+            ['all', 'portfolio', 'watchlist', 'sell_watch'].forEach(t => {
                 const btn = document.getElementById('tab-' + t);
                 btn.className = t === type
                     ? 'py-2 rounded-lg bg-slate-800 text-white transition'
@@ -419,11 +507,16 @@
             renderStocks();
         }
 
-        function openAddModal() { document.getElementById('addModal').classList.replace('hidden', 'flex'); }
+        function openAddModal() {
+            togglePriceFields();
+            document.getElementById('addModal').classList.replace('hidden', 'flex');
+        }
         function closeAddModal() { document.getElementById('addModal').classList.replace('flex', 'hidden'); }
-        function toggleBuyPrice() {
+
+        function togglePriceFields() {
             const type = document.getElementById('stockType').value;
-            document.getElementById('buyPriceField').classList.toggle('hidden', type !== 'portfolio');
+            document.getElementById('buyPriceField').classList.toggle('hidden', type === 'watchlist');
+            document.getElementById('targetSellField').classList.toggle('hidden', type === 'watchlist');
         }
 
         function removeStock(symbol) {
@@ -441,7 +534,7 @@
                 isLiveBackend = true;
                 applyLanguageUI();
                 return data;
-            } catch (err) {
+            } catch (_) {
                 isLiveBackend = false;
                 applyLanguageUI();
                 return null;
@@ -449,7 +542,6 @@
         }
 
         async function refreshAllStocks() {
-            const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
             const updated = [];
             for (const s of stocks) {
                 const live = await fetchStockFromBackend(s.symbol);
@@ -462,10 +554,9 @@
                         rsi: live.rsi ?? s.rsi,
                         macd: live.macd || s.macd,
                         ma200: live.ma200 || s.ma200,
-                        signal: live.signal || null,
-                        reasonEn: live.reasonEn || null,
                         newsSentiment: live.newsSentiment || s.newsSentiment,
-                        newsSentimentAr: live.newsSentimentAr || s.newsSentimentAr
+                        newsSentimentAr: live.newsSentimentAr || s.newsSentimentAr,
+                        newsArticles: live.newsArticles || []
                     });
                 } else {
                     updated.push(s);
@@ -481,6 +572,8 @@
             if (!symbol) return;
             const type = document.getElementById('stockType').value;
             const buyPrice = parseFloat(document.getElementById('buyPrice').value) || null;
+            const targetSellPrice = parseFloat(document.getElementById('targetSellPrice').value) || null;
+            const customUrl = document.getElementById('customUrl').value.trim();
 
             let newItem = {
                 symbol,
@@ -488,23 +581,28 @@
                 nameAr: `${symbol} المحدودة`,
                 type,
                 buyPrice,
-                currentPrice: Math.floor(Math.random() * 2000) + 500,
-                rsi: Math.floor(Math.random() * 60) + 20,
+                targetSellPrice,
+                customUrl,
+                currentPrice: 1000,
+                rsi: 50,
                 macd: "Neutral",
                 ma200: "Above MA200",
                 newsSentiment: "Latest headlines queued via Moneycontrol / Economic Times",
-                newsSentimentAr: "جاري متابعة آخر العناوين من Moneycontrol و Economic Times"
+                newsSentimentAr: "جاري متابعة آخر العناوين من Moneycontrol و Economic Times",
+                newsArticles: []
             };
 
             const live = await fetchStockFromBackend(symbol);
             if (live && live.symbol) {
-                newItem = { ...newItem, ...live, type, buyPrice };
+                newItem = { ...newItem, ...live, type, buyPrice, targetSellPrice, customUrl };
             }
 
             stocks.unshift(newItem);
             saveStocks();
             document.getElementById('stockSymbol').value = '';
             document.getElementById('buyPrice').value = '';
+            document.getElementById('targetSellPrice').value = '';
+            document.getElementById('customUrl').value = '';
             closeAddModal();
             renderStocks();
         }
