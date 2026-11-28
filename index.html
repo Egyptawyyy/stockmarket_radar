@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -433,8 +433,7 @@
         }
 
         async function fetchStockFromBackend(symbol) {
-            const apiUrl = localStorage.getItem('isr_api_url');
-            if (!apiUrl) return null;
+            const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
             try {
                 const res = await fetch(`${apiUrl}/api/analyze/${encodeURIComponent(symbol)}`);
                 if (!res.ok) throw new Error('Network response not ok');
@@ -450,13 +449,7 @@
         }
 
         async function refreshAllStocks() {
-            const apiUrl = localStorage.getItem('isr_api_url');
-            if (!apiUrl) {
-                isLiveBackend = false;
-                applyLanguageUI();
-                renderStocks();
-                return;
-            }
+            const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
             const updated = [];
             for (const s of stocks) {
                 const live = await fetchStockFromBackend(s.symbol);
