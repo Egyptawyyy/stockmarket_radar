@@ -10,9 +10,11 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
-
-// تقديم ملفات الواجهة من نفس المجلد الرئيسي
 app.use(express.static(__dirname));
+
+// كاش مؤقت لمدة 10 دقائق لتقليل طلبات Yahoo وتجنب خطأ 429
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const stockCache = new Map();
 
 function calculateRSI(closes, period = 14) {
     if (!closes || closes.length <= period) return 50;
@@ -35,6 +37,55 @@ function calculateSMA(closes, period) {
     const slice = closes.slice(-period);
     const sum = slice.reduce((acc, v) => acc + v, 0);
     return Number((sum / period).toFixed(2));
+}
+
+async function fetchFromYahooChartFallback(ticker) {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1y&interval=1d`;
+    const response = await fetch(url, {
+        headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+    });
+    if (!response.ok) {
+        throw new Error(`Chart fallback failed with status ${response.status}`);
+    }
+    const json = await response.json();
+    const result = json?.chart?.result?.[0];
+    if (!result) {
+        throw new Error('No chart data returned');
+    }
+
+    const meta = result.meta || {};
+    const closes = (result.indicators?.quote?.[0]?.close || [])
+        .filter(v => typeof v === 'number' && !Number.isNaN(v));
+
+    return {
+        longName: meta.longName || meta.shortName,
+        shortName: meta.shortName,
+        regularMarketPrice: meta.regularMarketPrice,
+        closes
+    };
+}
+
+async function getStockMarketData(ticker) {
+    try {
+        const quote = await yahooFinance.quote(ticker);
+        const period1 = new Date(Date.now() - 1000 * 60 * 60 * 24 * 320);
+        const history = await yahooFinance.historical(ticker, { period1, interval: '1d' });
+        const closes = history
+            .map(d => d.close)
+            .filter(v => typeof v === 'number' && !Number.isNaN(v));
+
+        return {
+            longName: quote.longName,
+            shortName: quote.shortName,
+            regularMarketPrice: quote.regularMarketPrice,
+            closes
+        };
+    } catch (primaryError) {
+        // محاولة بديلة عبر v8/finance/chart إذا فشل crumb (429)
+        return await fetchFromYahooChartFallback(ticker);
+    }
 }
 
 async function getLatestStockNews(symbol) {
@@ -61,16 +112,15 @@ app.get('/api/analyze/:symbol', async (req, res) => {
         : `${rawSymbol}.NS`;
     const cleanSymbol = rawSymbol.replace(/\.(NS|BO)$/i, '');
 
+    const cached = stockCache.get(ticker);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+        return res.json(cached.payload);
+    }
+
     try {
-        const quote = await yahooFinance.quote(ticker);
-        const period1 = new Date(Date.now() - 1000 * 60 * 60 * 24 * 320);
-        const history = await yahooFinance.historical(ticker, { period1, interval: '1d' });
-
-        const closes = history
-            .map(d => d.close)
-            .filter(v => typeof v === 'number' && !Number.isNaN(v));
-
-        const currentPrice = quote.regularMarketPrice || closes[closes.length - 1] || 0;
+        const marketData = await getStockMarketData(ticker);
+        const closes = marketData.closes || [];
+        const currentPrice = marketData.regularMarketPrice || closes[closes.length - 1] || 0;
         const rsi = calculateRSI(closes, 14);
         const ma200 = calculateSMA(closes, 200);
         const aboveMa200 = ma200 ? currentPrice >= ma200 : true;
@@ -91,11 +141,11 @@ app.get('/api/analyze/:symbol', async (req, res) => {
 
         const headline = await getLatestStockNews(cleanSymbol);
 
-        res.json({
+        const payload = {
             symbol: cleanSymbol,
             ticker,
-            name: quote.longName || quote.shortName || `${cleanSymbol} Ltd`,
-            nameAr: quote.longName || quote.shortName || `${cleanSymbol} المحدودة`,
+            name: marketData.longName || marketData.shortName || `${cleanSymbol} Ltd`,
+            nameAr: marketData.longName || marketData.shortName || `${cleanSymbol} المحدودة`,
             currentPrice: Number(currentPrice.toFixed(2)),
             rsi,
             ma200,
@@ -104,8 +154,14 @@ app.get('/api/analyze/:symbol', async (req, res) => {
             reasonEn,
             newsSentiment: headline,
             newsSentimentAr: headline
-        });
+        };
+
+        stockCache.set(ticker, { timestamp: Date.now(), payload });
+        res.json(payload);
     } catch (error) {
+        if (cached) {
+            return res.json(cached.payload);
+        }
         res.status(500).json({
             error: 'Failed to fetch stock data',
             details: error.message
@@ -117,7 +173,6 @@ app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'india-stock-radar-backend' });
 });
 
-// فتح الواجهة الرئيسية عند الدخول على الرابط
 app.get('*', (_req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
