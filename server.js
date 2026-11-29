@@ -240,10 +240,38 @@ async function dispatchAlertMessage(channels = {}, text) {
     return deliveries;
 }
 
+function buildStockAlertText(lang, sym, price, alertCode, rsi, targetSell) {
+    const isEn = lang === 'en';
+    if (isEn) {
+        let reason = '';
+        if (alertCode === 'TARGET_HIT') {
+            reason = `Target sell price reached (₹${price} >= ₹${targetSell})`;
+        } else if (alertCode === 'RSI_SELL') {
+            reason = `Sell / Overbought signal (RSI: ${rsi})`;
+        } else {
+            reason = `Strong buy signal (RSI: ${rsi})`;
+        }
+        return `🇮🇳 India Stock Radar\nStock: ${sym}.NS\nCurrent Price: ₹${price}\nAlert: ${reason}`;
+    }
+
+    let reasonAr = '';
+    if (alertCode === 'TARGET_HIT') {
+        reasonAr = `وصل لهدف البيع (₹${price} >= ₹${targetSell})`;
+    } else if (alertCode === 'RSI_SELL') {
+        reasonAr = `إشارة بيع / تشبع شرائي (RSI: ${rsi})`;
+    } else {
+        reasonAr = `فرصة شراء قوية (RSI: ${rsi})`;
+    }
+    return `🇮🇳 رادار الأسهم الهندية\nالسهم: ${sym}.NS\nالسعر الحالي: ₹${price}\nالتنبيه: ${reasonAr}`;
+}
+
 app.post('/api/alerts/test', async (req, res) => {
     try {
-        const { tgToken, tgChatId, waPhone, waApiKey, message } = req.body || {};
-        const text = message || '✅ تم ربط رادار الأسهم الهندية بالتنبيهات بنجاح!';
+        const { tgToken, tgChatId, waPhone, waApiKey, message, lang } = req.body || {};
+        const defaultMsg = lang === 'en'
+            ? '✅ India Stock Radar alerts are connected successfully!'
+            : '✅ تم ربط رادار الأسهم الهندية بالتنبيهات بنجاح!';
+        const text = message || defaultMsg;
         const deliveries = await dispatchAlertMessage({ tgToken, tgChatId, waPhone, waApiKey }, text);
         res.json({ ok: true, deliveries });
     } catch (error) {
@@ -253,7 +281,7 @@ app.post('/api/alerts/test', async (req, res) => {
 
 app.post('/api/alerts/check', async (req, res) => {
     try {
-        const { tgToken, tgChatId, waPhone, waApiKey, stocks = [] } = req.body || {};
+        const { tgToken, tgChatId, waPhone, waApiKey, stocks = [], lang = 'ar' } = req.body || {};
         const hasTg = Boolean(tgToken && tgChatId);
         const hasWa = Boolean(waPhone && waApiKey);
         if (!hasTg && !hasWa) {
@@ -273,28 +301,23 @@ app.post('/api/alerts/check', async (req, res) => {
                 const rsi = live.rsi;
                 const targetSell = item.targetSellPrice ? Number(item.targetSellPrice) : null;
 
-                let alertReason = null;
                 let alertCode = null;
-
                 if (targetSell && price >= targetSell) {
                     alertCode = 'TARGET_HIT';
-                    alertReason = `وصل لهدف البيع (₹${price} >= ₹${targetSell})`;
                 } else if (rsi >= 70) {
                     alertCode = 'RSI_SELL';
-                    alertReason = `إشارة بيع / تشبع شرائي (RSI: ${rsi})`;
                 } else if (rsi <= 35) {
                     alertCode = 'RSI_BUY';
-                    alertReason = `فرصة شراء قوية (RSI: ${rsi})`;
                 }
 
-                if (alertReason) {
+                if (alertCode) {
                     const alertKey = `${recipientTag}:${sym}:${alertCode}`;
                     const lastSent = sentAlertsCache.get(alertKey) || 0;
                     if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
-                        const msg = `🇮🇳 رادار الأسهم الهندية\nالسهم: ${sym}.NS\nالسعر الحالي: ₹${price}\nالتنبيه: ${alertReason}`;
+                        const msg = buildStockAlertText(lang, sym, price, alertCode, rsi, targetSell);
                         await dispatchAlertMessage({ tgToken, tgChatId, waPhone, waApiKey }, msg);
                         sentAlertsCache.set(alertKey, Date.now());
-                        triggeredAlerts.push({ symbol: sym, reason: alertReason });
+                        triggeredAlerts.push({ symbol: sym, code: alertCode });
                     }
                 }
             } catch (_) {
