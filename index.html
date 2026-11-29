@@ -36,8 +36,8 @@
             <p id="app-subtitle" class="text-[11px] text-slate-400">مؤشرات NSE / BSE الذكية</p>
         </div>
         <div class="flex items-center gap-2">
-            <button onclick="toggleWhatsAppPanel()" id="wa-toggle-btn" class="bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold text-xs px-2.5 py-2 rounded-xl transition">
-                واتساب
+            <button onclick="toggleAlertsPanel()" id="alerts-toggle-btn" class="bg-sky-950/80 hover:bg-sky-900 border border-sky-500/40 text-sky-300 font-bold text-xs px-2.5 py-2 rounded-xl transition">
+                تنبيهات
             </button>
             <button onclick="toggleLanguage()" id="lang-btn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl transition">
                 EN
@@ -51,28 +51,41 @@
         </div>
     </header>
 
-    <!-- لوحة إعداد رقم الواتساب (قابلة للتعديل في أي وقت) -->
-    <div id="wa-panel" class="px-4 mt-3 hidden">
-        <div class="glass-card rounded-2xl p-4 space-y-3 border border-emerald-500/25">
-            <div class="flex justify-between items-center">
-                <span class="text-xs font-extrabold text-emerald-400">📲 إعداد تنبيهات الواتساب (قابل للتغيير في أي وقت)</span>
-                <span id="wa-status-text" class="text-[11px] text-slate-400"></span>
+    <!-- لوحة إعداد التنبيهات (تيليجرام + واتساب - قابلة للتغيير في أي وقت) -->
+    <div id="alerts-panel" class="px-4 mt-3 hidden">
+        <div class="glass-card rounded-2xl p-4 space-y-3 border border-sky-500/25">
+            <div class="flex justify-between items-center gap-2">
+                <span class="text-xs font-extrabold text-sky-400">📲 إعداد التنبيهات (تيليجرام / واتساب - قابل للتعديل)</span>
+                <span id="alert-status-text" class="text-[11px] text-slate-400"></span>
             </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">رقم الواتساب (بالكود الدولي مثلاً 96550000000)</label>
-                    <input type="text" id="wa-phone-input" oninput="saveWhatsAppSettings()" placeholder="96550000000" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <label class="block text-[11px] text-slate-400 mb-1">Telegram Bot Token</label>
+                    <input type="text" id="tg-token-input" oninput="saveAlertSettings()" placeholder="9029233353:AAG..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
                 </div>
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">مفتاح CallMeBot API Key</label>
-                    <input type="text" id="wa-apikey-input" oninput="saveWhatsAppSettings()" placeholder="123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <label class="block text-[11px] text-slate-400 mb-1">Telegram Chat ID (يمكن تغييره لأي حساب)</label>
+                    <input type="text" id="tg-chatid-input" oninput="saveAlertSettings()" placeholder="123456789" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
                 </div>
             </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-800/80">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">رقم واتساب (اختياري - CallMeBot)</label>
+                    <input type="text" id="wa-phone-input" oninput="saveAlertSettings()" placeholder="96550000000" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">WhatsApp API Key (اختياري)</label>
+                    <input type="text" id="wa-apikey-input" oninput="saveAlertSettings()" placeholder="123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+
             <div class="flex flex-wrap gap-2 pt-1">
-                <button onclick="testWhatsAppNow()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl transition">
+                <button onclick="testAlertNow()" class="bg-sky-500 hover:bg-sky-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl transition">
                     إرسال رسالة تجريبية
                 </button>
-                <button onclick="checkAndSendStockAlerts()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition">
+                <button onclick="checkAndSendStockAlerts()" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition">
                     فحص الأسهم وإرسال التنبيهات الآن
                 </button>
             </div>
@@ -318,63 +331,72 @@
             localStorage.setItem('isr_stocks', JSON.stringify(stocks));
         }
 
-        function toggleWhatsAppPanel() {
-            document.getElementById('wa-panel').classList.toggle('hidden');
+        function toggleAlertsPanel() {
+            document.getElementById('alerts-panel').classList.toggle('hidden');
         }
 
-        function saveWhatsAppSettings() {
-            const phone = document.getElementById('wa-phone-input').value.trim();
-            const apiKey = document.getElementById('wa-apikey-input').value.trim();
-            localStorage.setItem('isr_wa_phone', phone);
-            localStorage.setItem('isr_wa_apikey', apiKey);
-            document.getElementById('wa-status-text').textContent = phone ? `الرقم المحفوظ: ${phone}` : '';
+        function getAlertConfig() {
+            return {
+                tgToken: document.getElementById('tg-token-input').value.trim(),
+                tgChatId: document.getElementById('tg-chatid-input').value.trim(),
+                waPhone: document.getElementById('wa-phone-input').value.trim(),
+                waApiKey: document.getElementById('wa-apikey-input').value.trim()
+            };
         }
 
-        async function testWhatsAppNow() {
-            const phone = document.getElementById('wa-phone-input').value.trim();
-            const apiKey = document.getElementById('wa-apikey-input').value.trim();
-            const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
-            const statusEl = document.getElementById('wa-status-text');
+        function saveAlertSettings() {
+            const cfg = getAlertConfig();
+            localStorage.setItem('isr_tg_token', cfg.tgToken);
+            localStorage.setItem('isr_tg_chatid', cfg.tgChatId);
+            localStorage.setItem('isr_wa_phone', cfg.waPhone);
+            localStorage.setItem('isr_wa_apikey', cfg.waApiKey);
 
-            if (!phone || !apiKey) {
-                statusEl.textContent = 'أدخل الرقم و API Key أولاً';
-                return;
+            if (cfg.tgChatId) {
+                document.getElementById('alert-status-text').textContent = `Telegram Chat ID: ${cfg.tgChatId}`;
+            } else if (cfg.waPhone) {
+                document.getElementById('alert-status-text').textContent = `WhatsApp: ${cfg.waPhone}`;
+            } else {
+                document.getElementById('alert-status-text').textContent = '';
             }
+        }
+
+        async function testAlertNow() {
+            const cfg = getAlertConfig();
+            const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
+            const statusEl = document.getElementById('alert-status-text');
+
             statusEl.textContent = 'جاري الإرسال...';
             try {
-                const res = await fetch(`${apiUrl}/api/whatsapp/test`, {
+                const res = await fetch(`${apiUrl}/api/alerts/test`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone, apiKey })
+                    body: JSON.stringify(cfg)
                 });
                 const data = await res.json();
-                statusEl.textContent = data.ok ? 'تم إرسال الرسالة التجريبية ✅' : `فشل الإرسال: ${data.error}`;
+                statusEl.textContent = data.ok
+                    ? `تم الإرسال بنجاح (${data.deliveries.join(', ')}) ✅`
+                    : `فشل الإرسال: ${data.error}`;
             } catch (_) {
                 statusEl.textContent = 'تعذر الاتصال بالسيرفر';
             }
         }
 
         async function checkAndSendStockAlerts() {
-            const phone = document.getElementById('wa-phone-input').value.trim();
-            const apiKey = document.getElementById('wa-apikey-input').value.trim();
+            const cfg = getAlertConfig();
             const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
-            const statusEl = document.getElementById('wa-status-text');
+            const statusEl = document.getElementById('alert-status-text');
 
-            if (!phone || !apiKey) {
-                statusEl.textContent = 'أدخل الرقم و API Key أولاً';
-                return;
-            }
             statusEl.textContent = 'جاري فحص الأسهم...';
             try {
-                const res = await fetch(`${apiUrl}/api/whatsapp/check`, {
+                const res = await fetch(`${apiUrl}/api/alerts/check`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone, apiKey, stocks })
+                    body: JSON.stringify({ ...cfg, stocks })
                 });
                 const data = await res.json();
                 if (data.ok) {
                     statusEl.textContent = data.sentCount > 0
-                        ? `تم إرسال ${data.sentCount} تنبيه واتساب ✅`
+                        ? `تم إرسال ${data.sentCount} تنبيه ✅`
                         : 'تم الفحص: لا توجد إشارات جديدة الآن';
                 } else {
                     statusEl.textContent = `خطأ: ${data.error}`;
@@ -706,13 +728,14 @@
 
         // تهيئة الصفحة
         document.getElementById('api-url-input').value = localStorage.getItem('isr_api_url') || '';
-        const savedPhone = localStorage.getItem('isr_wa_phone') || '';
-        const savedKey = localStorage.getItem('isr_wa_apikey') || '';
-        document.getElementById('wa-phone-input').value = savedPhone;
-        document.getElementById('wa-apikey-input').value = savedKey;
-        if (savedPhone) {
-            document.getElementById('wa-status-text').textContent = `الرقم المحفوظ: ${savedPhone}`;
-        }
+        document.getElementById('tg-token-input').value = localStorage.getItem('isr_tg_token') || '9029233353:AAGD4oVuecfWcz8MnJd1Hf66lmhjj1wFNlU';
+        const savedChatId = localStorage.getItem('isr_tg_chatid') || '';
+        const savedWaPhone = localStorage.getItem('isr_wa_phone') || '';
+        const savedWaKey = localStorage.getItem('isr_wa_apikey') || '';
+        document.getElementById('tg-chatid-input').value = savedChatId;
+        document.getElementById('wa-phone-input').value = savedWaPhone;
+        document.getElementById('wa-apikey-input').value = savedWaKey;
+        saveAlertSettings();
 
         applyLanguageUI();
         renderStocks();
