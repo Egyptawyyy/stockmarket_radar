@@ -55,37 +55,37 @@
     <div id="alerts-panel" class="px-4 mt-3 hidden">
         <div class="glass-card rounded-2xl p-4 space-y-3 border border-sky-500/25">
             <div class="flex justify-between items-center gap-2">
-                <span class="text-xs font-extrabold text-sky-400">📲 إعداد التنبيهات (تيليجرام / واتساب - قابل للتعديل)</span>
+                <span id="alerts-panel-title" class="text-xs font-extrabold text-sky-400">📲 إعداد التنبيهات (تيليجرام / واتساب - قابل للتعديل)</span>
                 <span id="alert-status-text" class="text-[11px] text-slate-400"></span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">Telegram Bot Token</label>
+                    <label id="label-tg-token" class="block text-[11px] text-slate-400 mb-1">Telegram Bot Token</label>
                     <input type="text" id="tg-token-input" oninput="saveAlertSettings()" placeholder="9029233353:AAG..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
                 </div>
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">Telegram Chat ID (يمكن تغييره لأي حساب)</label>
+                    <label id="label-tg-chatid" class="block text-[11px] text-slate-400 mb-1">Telegram Chat ID (يمكن تغييره لأي حساب)</label>
                     <input type="text" id="tg-chatid-input" oninput="saveAlertSettings()" placeholder="123456789" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-800/80">
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">رقم واتساب (اختياري - CallMeBot)</label>
+                    <label id="label-wa-phone" class="block text-[11px] text-slate-400 mb-1">رقم واتساب (اختياري - CallMeBot)</label>
                     <input type="text" id="wa-phone-input" oninput="saveAlertSettings()" placeholder="96550000000" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">WhatsApp API Key (اختياري)</label>
+                    <label id="label-wa-apikey" class="block text-[11px] text-slate-400 mb-1">WhatsApp API Key (اختياري)</label>
                     <input type="text" id="wa-apikey-input" oninput="saveAlertSettings()" placeholder="123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
             </div>
 
             <div class="flex flex-wrap gap-2 pt-1">
-                <button onclick="testAlertNow()" class="bg-sky-500 hover:bg-sky-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl transition">
+                <button onclick="testAlertNow()" id="btn-test-alert" class="bg-sky-500 hover:bg-sky-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl transition">
                     إرسال رسالة تجريبية
                 </button>
-                <button onclick="checkAndSendStockAlerts()" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition">
+                <button onclick="checkAndSendStockAlerts()" id="btn-check-alerts" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-xs px-3 py-2 rounded-xl transition">
                     فحص الأسهم وإرسال التنبيهات الآن
                 </button>
             </div>
@@ -174,6 +174,24 @@
                 pageTitle: "رادار الأسهم الهندية | NSE & BSE",
                 appTitle: "رادار الأسهم الهندية 🇮🇳",
                 appSubtitle: "مؤشرات NSE / BSE الذكية",
+                alertsBtn: "تنبيهات",
+                alertsPanelTitle: "📲 إعداد التنبيهات (تيليجرام / واتساب - قابل للتعديل)",
+                labelTgToken: "Telegram Bot Token",
+                labelTgChatId: "Telegram Chat ID (يمكن تغييره لأي حساب)",
+                labelWaPhone: "رقم واتساب (اختياري - CallMeBot)",
+                labelWaApiKey: "WhatsApp API Key (اختياري)",
+                btnTestAlert: "إرسال رسالة تجريبية",
+                btnCheckAlerts: "فحص الأسهم وإرسال التنبيهات الآن",
+                sendingStatus: "جاري الإرسال...",
+                checkingStatus: "جاري فحص الأسهم...",
+                sentSuccess: (channels) => `تم الإرسال بنجاح (${channels.join(', ')}) ✅`,
+                sendFailed: (err) => `فشل الإرسال: ${err}`,
+                serverUnreachable: "تعذر الاتصال بالسيرفر",
+                alertsSentCount: (count) => `تم إرسال ${count} تنبيه ✅`,
+                noNewAlerts: "تم الفحص: لا توجد إشارات جديدة الآن",
+                checkFailed: "تعذر الفحص حالياً",
+                savedTgId: (id) => `Telegram Chat ID: ${id}`,
+                savedWaPhone: (phone) => `WhatsApp: ${phone}`,
                 langBtn: "EN",
                 addBtn: "+ إضافة سهم",
                 apiLabel: "رابط السيرفر:",
@@ -223,6 +241,24 @@
                 pageTitle: "India Stock Radar | NSE & BSE",
                 appTitle: "India Stock Radar 🇮🇳",
                 appSubtitle: "Smart NSE / BSE Indicators",
+                alertsBtn: "Alerts",
+                alertsPanelTitle: "📲 Alert Settings (Telegram / WhatsApp - Editable Anytime)",
+                labelTgToken: "Telegram Bot Token",
+                labelTgChatId: "Telegram Chat ID (Changeable to any account)",
+                labelWaPhone: "WhatsApp Phone (Optional - CallMeBot)",
+                labelWaApiKey: "WhatsApp API Key (Optional)",
+                btnTestAlert: "Send Test Message",
+                btnCheckAlerts: "Check Stocks & Send Alerts Now",
+                sendingStatus: "Sending...",
+                checkingStatus: "Checking stocks...",
+                sentSuccess: (channels) => `Sent successfully (${channels.join(', ')}) ✅`,
+                sendFailed: (err) => `Send failed: ${err}`,
+                serverUnreachable: "Cannot reach server",
+                alertsSentCount: (count) => `Sent ${count} alert(s) ✅`,
+                noNewAlerts: "Checked: No new signals right now",
+                checkFailed: "Check failed right now",
+                savedTgId: (id) => `Telegram Chat ID: ${id}`,
+                savedWaPhone: (phone) => `WhatsApp: ${phone}`,
                 langBtn: "عربي",
                 addBtn: "+ Add Stock",
                 apiLabel: "Backend URL:",
@@ -346,15 +382,16 @@
 
         function saveAlertSettings() {
             const cfg = getAlertConfig();
+            const t = i18n[currentLang];
             localStorage.setItem('isr_tg_token', cfg.tgToken);
             localStorage.setItem('isr_tg_chatid', cfg.tgChatId);
             localStorage.setItem('isr_wa_phone', cfg.waPhone);
             localStorage.setItem('isr_wa_apikey', cfg.waApiKey);
 
             if (cfg.tgChatId) {
-                document.getElementById('alert-status-text').textContent = `Telegram Chat ID: ${cfg.tgChatId}`;
+                document.getElementById('alert-status-text').textContent = t.savedTgId(cfg.tgChatId);
             } else if (cfg.waPhone) {
-                document.getElementById('alert-status-text').textContent = `WhatsApp: ${cfg.waPhone}`;
+                document.getElementById('alert-status-text').textContent = t.savedWaPhone(cfg.waPhone);
             } else {
                 document.getElementById('alert-status-text').textContent = '';
             }
@@ -364,20 +401,21 @@
             const cfg = getAlertConfig();
             const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
             const statusEl = document.getElementById('alert-status-text');
+            const t = i18n[currentLang];
 
-            statusEl.textContent = 'جاري الإرسال...';
+            statusEl.textContent = t.sendingStatus;
             try {
                 const res = await fetch(`${apiUrl}/api/alerts/test`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(cfg)
+                    body: JSON.stringify({ ...cfg, lang: currentLang })
                 });
                 const data = await res.json();
                 statusEl.textContent = data.ok
-                    ? `تم الإرسال بنجاح (${data.deliveries.join(', ')}) ✅`
-                    : `فشل الإرسال: ${data.error}`;
+                    ? t.sentSuccess(data.deliveries)
+                    : t.sendFailed(data.error);
             } catch (_) {
-                statusEl.textContent = 'تعذر الاتصال بالسيرفر';
+                statusEl.textContent = t.serverUnreachable;
             }
         }
 
@@ -385,24 +423,25 @@
             const cfg = getAlertConfig();
             const apiUrl = localStorage.getItem('isr_api_url') || window.location.origin;
             const statusEl = document.getElementById('alert-status-text');
+            const t = i18n[currentLang];
 
-            statusEl.textContent = 'جاري فحص الأسهم...';
+            statusEl.textContent = t.checkingStatus;
             try {
                 const res = await fetch(`${apiUrl}/api/alerts/check`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...cfg, stocks })
+                    body: JSON.stringify({ ...cfg, stocks, lang: currentLang })
                 });
                 const data = await res.json();
                 if (data.ok) {
                     statusEl.textContent = data.sentCount > 0
-                        ? `تم إرسال ${data.sentCount} تنبيه ✅`
-                        : 'تم الفحص: لا توجد إشارات جديدة الآن';
+                        ? t.alertsSentCount(data.sentCount)
+                        : t.noNewAlerts;
                 } else {
-                    statusEl.textContent = `خطأ: ${data.error}`;
+                    statusEl.textContent = t.sendFailed(data.error);
                 }
             } catch (_) {
-                statusEl.textContent = 'تعذر الفحص حالياً';
+                statusEl.textContent = t.checkFailed;
             }
         }
 
@@ -421,6 +460,14 @@
             document.getElementById('page-title').textContent = t.pageTitle;
             document.getElementById('app-title').textContent = t.appTitle;
             document.getElementById('app-subtitle').textContent = t.appSubtitle;
+            document.getElementById('alerts-toggle-btn').textContent = t.alertsBtn;
+            document.getElementById('alerts-panel-title').textContent = t.alertsPanelTitle;
+            document.getElementById('label-tg-token').textContent = t.labelTgToken;
+            document.getElementById('label-tg-chatid').textContent = t.labelTgChatId;
+            document.getElementById('label-wa-phone').textContent = t.labelWaPhone;
+            document.getElementById('label-wa-apikey').textContent = t.labelWaApiKey;
+            document.getElementById('btn-test-alert').textContent = t.btnTestAlert;
+            document.getElementById('btn-check-alerts').textContent = t.btnCheckAlerts;
             document.getElementById('lang-btn').textContent = t.langBtn;
             document.getElementById('add-btn').textContent = t.addBtn;
             document.getElementById('api-label').textContent = t.apiLabel;
@@ -440,6 +487,13 @@
             document.getElementById('label-target-sell').textContent = t.labelTargetSell;
             document.getElementById('label-custom-url').textContent = t.labelCustomUrl;
             document.getElementById('submit-stock-btn').textContent = t.submitBtn;
+
+            const cfg = getAlertConfig();
+            if (cfg.tgChatId) {
+                document.getElementById('alert-status-text').textContent = t.savedTgId(cfg.tgChatId);
+            } else if (cfg.waPhone) {
+                document.getElementById('alert-status-text').textContent = t.savedWaPhone(cfg.waPhone);
+            }
 
             const badge = document.getElementById('data-mode-badge');
             if (isLiveBackend) {
@@ -735,9 +789,9 @@
         document.getElementById('tg-chatid-input').value = savedChatId;
         document.getElementById('wa-phone-input').value = savedWaPhone;
         document.getElementById('wa-apikey-input').value = savedWaKey;
-        saveAlertSettings();
 
         applyLanguageUI();
+        saveAlertSettings();
         renderStocks();
         refreshAllStocks();
     </script>
