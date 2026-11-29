@@ -13,7 +13,7 @@ app.use(express.json());
 app.use(express.static(__dirname));
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const ALERT_COOLDOWN_MS = 2 * 60 * 60 * 1000; // ساعتان لمنع تكرار نفس التنبيه
+const ALERT_COOLDOWN_MS = 2 * 60 * 60 * 1000;
 const stockCache = new Map();
 const sentAlertsCache = new Map();
 
@@ -185,7 +185,29 @@ async function analyzeSymbolInternal(rawSymbol) {
     return payload;
 }
 
-// إرسال رسالة واتساب عبر CallMeBot للرقم المحدد
+async function sendTelegramMessage(botToken, chatId, text) {
+    const cleanToken = String(botToken || '').trim();
+    const cleanChatId = String(chatId || '').trim();
+    if (!cleanToken || !cleanChatId) {
+        throw new Error('Telegram Bot Token and Chat ID are required');
+    }
+
+    const url = `https://api.telegram.org/bot${encodeURIComponent(cleanToken)}/sendMessage`;
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            chat_id: cleanChatId,
+            text
+        })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+        throw new Error(data.description || `Telegram HTTP ${response.status}`);
+    }
+    return data;
+}
+
 async function sendWhatsAppMessage(phone, apiKey, text) {
     const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
     const cleanKey = String(apiKey || '').trim();
@@ -202,25 +224,44 @@ async function sendWhatsAppMessage(phone, apiKey, text) {
     return bodyText;
 }
 
-app.post('/api/whatsapp/test', async (req, res) => {
+async function dispatchAlertMessage(channels = {}, text) {
+    const deliveries = [];
+    if (channels.tgToken && channels.tgChatId) {
+        await sendTelegramMessage(channels.tgToken, channels.tgChatId, text);
+        deliveries.push('telegram');
+    }
+    if (channels.waPhone && channels.waApiKey) {
+        await sendWhatsAppMessage(channels.waPhone, channels.waApiKey, text);
+        deliveries.push('whatsapp');
+    }
+    if (deliveries.length === 0) {
+        throw new Error('أدخل بيانات تيليجرام (Token + Chat ID) أو واتساب أولاً');
+    }
+    return deliveries;
+}
+
+app.post('/api/alerts/test', async (req, res) => {
     try {
-        const { phone, apiKey, message } = req.body || {};
-        const text = message || '✅ تم ربط رادار الأسهم الهندية بالواتساب بنجاح!';
-        const result = await sendWhatsAppMessage(phone, apiKey, text);
-        res.json({ ok: true, result });
+        const { tgToken, tgChatId, waPhone, waApiKey, message } = req.body || {};
+        const text = message || '✅ تم ربط رادار الأسهم الهندية بالتنبيهات بنجاح!';
+        const deliveries = await dispatchAlertMessage({ tgToken, tgChatId, waPhone, waApiKey }, text);
+        res.json({ ok: true, deliveries });
     } catch (error) {
         res.status(400).json({ ok: false, error: error.message });
     }
 });
 
-app.post('/api/whatsapp/check', async (req, res) => {
+app.post('/api/alerts/check', async (req, res) => {
     try {
-        const { phone, apiKey, stocks = [] } = req.body || {};
-        if (!phone || !apiKey) {
-            return res.status(400).json({ ok: false, error: 'Phone and API key required' });
+        const { tgToken, tgChatId, waPhone, waApiKey, stocks = [] } = req.body || {};
+        const hasTg = Boolean(tgToken && tgChatId);
+        const hasWa = Boolean(waPhone && waApiKey);
+        if (!hasTg && !hasWa) {
+            return res.status(400).json({ ok: false, error: 'أدخل بيانات تيليجرام أو واتساب أولاً' });
         }
 
         const triggeredAlerts = [];
+        const recipientTag = hasTg ? `tg:${tgChatId}` : `wa:${waPhone}`;
 
         for (const item of stocks) {
             const sym = (item.symbol || '').trim().toUpperCase();
@@ -247,11 +288,11 @@ app.post('/api/whatsapp/check', async (req, res) => {
                 }
 
                 if (alertReason) {
-                    const alertKey = `${phone}:${sym}:${alertCode}`;
+                    const alertKey = `${recipientTag}:${sym}:${alertCode}`;
                     const lastSent = sentAlertsCache.get(alertKey) || 0;
                     if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
                         const msg = `🇮🇳 رادار الأسهم الهندية\nالسهم: ${sym}.NS\nالسعر الحالي: ₹${price}\nالتنبيه: ${alertReason}`;
-                        await sendWhatsAppMessage(phone, apiKey, msg);
+                        await dispatchAlertMessage({ tgToken, tgChatId, waPhone, waApiKey }, msg);
                         sentAlertsCache.set(alertKey, Date.now());
                         triggeredAlerts.push({ symbol: sym, reason: alertReason });
                     }
