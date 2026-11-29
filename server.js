@@ -13,7 +13,9 @@ app.use(express.json());
 app.use(express.static(__dirname));
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const ALERT_COOLDOWN_MS = 2 * 60 * 60 * 1000; // ساعتان لمنع تكرار نفس التنبيه
 const stockCache = new Map();
+const sentAlertsCache = new Map();
 
 function calculateRSI(closes, period = 14) {
     if (!closes || closes.length <= period) return 50;
@@ -86,7 +88,6 @@ async function getStockMarketData(ticker) {
     }
 }
 
-// جلب الأخبار من مصادر هندية متعددة (Google News India + Moneycontrol / Economic Times)
 async function getMultiSourceNews(symbol) {
     const feeds = [
         `https://news.google.com/rss/search?q=${encodeURIComponent(symbol + ' NSE stock India')}&hl=en-IN&gl=IN&ceid=IN:en`,
@@ -113,7 +114,7 @@ async function getMultiSourceNews(symbol) {
                 }
             }
         } catch (_) {
-            // تجاهل المصدر إذا تعذر الوصول له والاعتماد على البقية
+            // تجاهل المصدر إذا تعذر الوصول له
         }
     }
 
@@ -130,6 +131,142 @@ async function getMultiSourceNews(symbol) {
     };
 }
 
+async function analyzeSymbolInternal(rawSymbol) {
+    const ticker = rawSymbol.endsWith('.NS') || rawSymbol.endsWith('.BO')
+        ? rawSymbol
+        : `${rawSymbol}.NS`;
+    const cleanSymbol = rawSymbol.replace(/\.(NS|BO)$/i, '');
+
+    const cached = stockCache.get(ticker);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+        return cached.payload;
+    }
+
+    const marketData = await getStockMarketData(ticker);
+    const closes = marketData.closes || [];
+    const currentPrice = marketData.regularMarketPrice || closes[closes.length - 1] || 0;
+    const rsi = calculateRSI(closes, 14);
+    const ma200 = calculateSMA(closes, 200);
+    const aboveMa200 = ma200 ? currentPrice >= ma200 : true;
+
+    let signal = 'Hold';
+    let reasonEn = `RSI is ${rsi} with balanced momentum.`;
+
+    if (rsi <= 35) {
+        signal = 'Strong Buy';
+        reasonEn = `RSI is low (${rsi}), suggesting potential oversold buy opportunity.`;
+    } else if (rsi >= 70) {
+        signal = 'Sell / Take Profit';
+        reasonEn = `RSI is elevated (${rsi}), suggesting overbought territory.`;
+    } else if (aboveMa200) {
+        signal = 'Hold / Accumulate';
+        reasonEn = `RSI is ${rsi} and price holds above 200-day MA (${ma200}).`;
+    }
+
+    const newsData = await getMultiSourceNews(cleanSymbol);
+
+    const payload = {
+        symbol: cleanSymbol,
+        ticker,
+        name: marketData.longName || marketData.shortName || `${cleanSymbol} Ltd`,
+        nameAr: marketData.longName || marketData.shortName || `${cleanSymbol} المحدودة`,
+        currentPrice: Number(currentPrice.toFixed(2)),
+        rsi,
+        ma200,
+        macd: rsi >= 50 ? 'Bullish' : 'Neutral',
+        signal,
+        reasonEn,
+        newsSentiment: newsData.headline,
+        newsSentimentAr: newsData.headline,
+        newsArticles: newsData.articles
+    };
+
+    stockCache.set(ticker, { timestamp: Date.now(), payload });
+    return payload;
+}
+
+// إرسال رسالة واتساب عبر CallMeBot للرقم المحدد
+async function sendWhatsAppMessage(phone, apiKey, text) {
+    const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
+    const cleanKey = String(apiKey || '').trim();
+    if (!cleanPhone || !cleanKey) {
+        throw new Error('WhatsApp phone and API key are required');
+    }
+
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(cleanPhone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(cleanKey)}`;
+    const response = await fetch(url);
+    const bodyText = await response.text();
+    if (!response.ok) {
+        throw new Error(`CallMeBot error (${response.status}): ${bodyText}`);
+    }
+    return bodyText;
+}
+
+app.post('/api/whatsapp/test', async (req, res) => {
+    try {
+        const { phone, apiKey, message } = req.body || {};
+        const text = message || '✅ تم ربط رادار الأسهم الهندية بالواتساب بنجاح!';
+        const result = await sendWhatsAppMessage(phone, apiKey, text);
+        res.json({ ok: true, result });
+    } catch (error) {
+        res.status(400).json({ ok: false, error: error.message });
+    }
+});
+
+app.post('/api/whatsapp/check', async (req, res) => {
+    try {
+        const { phone, apiKey, stocks = [] } = req.body || {};
+        if (!phone || !apiKey) {
+            return res.status(400).json({ ok: false, error: 'Phone and API key required' });
+        }
+
+        const triggeredAlerts = [];
+
+        for (const item of stocks) {
+            const sym = (item.symbol || '').trim().toUpperCase();
+            if (!sym) continue;
+
+            try {
+                const live = await analyzeSymbolInternal(sym);
+                const price = live.currentPrice;
+                const rsi = live.rsi;
+                const targetSell = item.targetSellPrice ? Number(item.targetSellPrice) : null;
+
+                let alertReason = null;
+                let alertCode = null;
+
+                if (targetSell && price >= targetSell) {
+                    alertCode = 'TARGET_HIT';
+                    alertReason = `وصل لهدف البيع (₹${price} >= ₹${targetSell})`;
+                } else if (rsi >= 70) {
+                    alertCode = 'RSI_SELL';
+                    alertReason = `إشارة بيع / تشبع شرائي (RSI: ${rsi})`;
+                } else if (rsi <= 35) {
+                    alertCode = 'RSI_BUY';
+                    alertReason = `فرصة شراء قوية (RSI: ${rsi})`;
+                }
+
+                if (alertReason) {
+                    const alertKey = `${phone}:${sym}:${alertCode}`;
+                    const lastSent = sentAlertsCache.get(alertKey) || 0;
+                    if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
+                        const msg = `🇮🇳 رادار الأسهم الهندية\nالسهم: ${sym}.NS\nالسعر الحالي: ₹${price}\nالتنبيه: ${alertReason}`;
+                        await sendWhatsAppMessage(phone, apiKey, msg);
+                        sentAlertsCache.set(alertKey, Date.now());
+                        triggeredAlerts.push({ symbol: sym, reason: alertReason });
+                    }
+                }
+            } catch (_) {
+                // تجاهل سهم واحد إذا فشل مؤقتاً
+            }
+        }
+
+        res.json({ ok: true, sentCount: triggeredAlerts.length, alerts: triggeredAlerts });
+    } catch (error) {
+        res.status(500).json({ ok: false, error: error.message });
+    }
+});
+
 app.get('/api/analyze/:symbol', async (req, res) => {
     const rawSymbol = (req.params.symbol || '').trim().toUpperCase();
     if (!rawSymbol) {
@@ -139,56 +276,12 @@ app.get('/api/analyze/:symbol', async (req, res) => {
     const ticker = rawSymbol.endsWith('.NS') || rawSymbol.endsWith('.BO')
         ? rawSymbol
         : `${rawSymbol}.NS`;
-    const cleanSymbol = rawSymbol.replace(/\.(NS|BO)$/i, '');
-
-    const cached = stockCache.get(ticker);
-    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
-        return res.json(cached.payload);
-    }
 
     try {
-        const marketData = await getStockMarketData(ticker);
-        const closes = marketData.closes || [];
-        const currentPrice = marketData.regularMarketPrice || closes[closes.length - 1] || 0;
-        const rsi = calculateRSI(closes, 14);
-        const ma200 = calculateSMA(closes, 200);
-        const aboveMa200 = ma200 ? currentPrice >= ma200 : true;
-
-        let signal = 'Hold';
-        let reasonEn = `RSI is ${rsi} with balanced momentum.`;
-
-        if (rsi <= 35) {
-            signal = 'Strong Buy';
-            reasonEn = `RSI is low (${rsi}), suggesting potential oversold buy opportunity.`;
-        } else if (rsi >= 70) {
-            signal = 'Sell / Take Profit';
-            reasonEn = `RSI is elevated (${rsi}), suggesting overbought territory.`;
-        } else if (aboveMa200) {
-            signal = 'Hold / Accumulate';
-            reasonEn = `RSI is ${rsi} and price holds above 200-day MA (${ma200}).`;
-        }
-
-        const newsData = await getMultiSourceNews(cleanSymbol);
-
-        const payload = {
-            symbol: cleanSymbol,
-            ticker,
-            name: marketData.longName || marketData.shortName || `${cleanSymbol} Ltd`,
-            nameAr: marketData.longName || marketData.shortName || `${cleanSymbol} المحدودة`,
-            currentPrice: Number(currentPrice.toFixed(2)),
-            rsi,
-            ma200,
-            macd: rsi >= 50 ? 'Bullish' : 'Neutral',
-            signal,
-            reasonEn,
-            newsSentiment: newsData.headline,
-            newsSentimentAr: newsData.headline,
-            newsArticles: newsData.articles
-        };
-
-        stockCache.set(ticker, { timestamp: Date.now(), payload });
+        const payload = await analyzeSymbolInternal(rawSymbol);
         res.json(payload);
     } catch (error) {
+        const cached = stockCache.get(ticker);
         if (cached) {
             return res.json(cached.payload);
         }
